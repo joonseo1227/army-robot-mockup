@@ -111,3 +111,27 @@
     @apply bg-background text-foreground;
   }
 }
+
+@keyframes countdownPop {
+  0% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.0);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1.0);
+  }
+  100% {
+    opacity: 0.1;
+    transform: scale(0.92);
+  }
+}
+
+.animate-countdown-pop {
+  animation: countdownPop 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import {
   Circle, Square, Pause, Play, RotateCcw, FastForward, CheckCheck,
   Database, Zap, CheckCircle2, PlusCircle, RefreshCw, ThumbsUp, ThumbsDown,
+  AlertTriangle, Lock,
 } from 'lucide-react'
 import {
   PageHeader, Card, Select, PrimaryButton, OutlineButton, Field, TextInput,
@@ -163,63 +164,31 @@ function CameraFeedBox({
       {isMain && (
         <div className="absolute inset-0 z-20 flex items-center justify-center">
           {phase === 'warmup' && (
-            <div className="flex flex-col items-center justify-center animate-in zoom-in-75 duration-300 pointer-events-none">
-              <div className="relative flex items-center justify-center size-24 md:size-28 rounded-full bg-black/75 border-2 border-yellow-400/90 shadow-2xl backdrop-blur-md">
-                <span className="font-mono text-5xl md:text-6xl font-black text-yellow-400 animate-pulse tracking-tighter">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-[2px] pointer-events-none transition-all duration-300">
+              <div
+                key={warmupCountdown}
+                className="animate-countdown-pop flex items-center justify-center select-none"
+              >
+                <span className="font-sans text-7xl sm:text-8xl md:text-9xl font-light text-white tracking-normal drop-shadow-[0_4px_16px_rgba(0,0,0,0.7)]">
                   {warmupCountdown}
                 </span>
               </div>
-              <span className="mt-3 rounded-full bg-yellow-500 text-black font-semibold text-xs px-3.5 py-1 tracking-wide shadow-lg">
-                녹화 준비
-              </span>
             </div>
           )}
 
           {phase === 'resetting' && (
-            <div className="flex flex-col items-center justify-center rounded-2xl bg-black/80 border border-warning/70 p-5 shadow-2xl backdrop-blur-md animate-in zoom-in-95 duration-200 max-w-sm text-center mx-4">
-              <div className="flex items-center gap-2 text-warning mb-1.5">
-                <RefreshCw className="size-4 animate-spin" />
-                <span className="font-mono font-semibold text-base text-white">
-                  환경 리셋 {resetCountdown}초
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 backdrop-blur-[2px] transition-all duration-300 pointer-events-none">
+              <div
+                key={resetCountdown}
+                className="animate-countdown-pop flex items-center justify-center select-none"
+              >
+                <span className="font-sans text-6xl sm:text-7xl md:text-8xl font-light text-white tracking-normal drop-shadow-[0_4px_16px_rgba(0,0,0,0.7)]">
+                  {resetCountdown}
                 </span>
               </div>
-              <p className="text-xs text-white/80 mb-3.5">
-                에피소드 품질을 평가해주세요
+              <p className="mt-1 text-xs md:text-sm font-medium text-white/80 tracking-wide">
+                환경 리셋 중
               </p>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onRateSuccess}
-                  className={cn(
-                    'flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-md transition-all',
-                    rating === 'success'
-                      ? 'bg-success text-white ring-2 ring-white/50'
-                      : 'bg-white/15 text-white hover:bg-white/25 border border-white/20',
-                  )}
-                >
-                  <ThumbsUp className="size-3.5" /> 성공
-                </button>
-                <button
-                  type="button"
-                  onClick={onRateDiscard}
-                  className={cn(
-                    'flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-md transition-all',
-                    rating === 'discard'
-                      ? 'bg-destructive text-white ring-2 ring-white/50'
-                      : 'bg-white/15 text-white hover:bg-white/25 border border-white/20',
-                  )}
-                >
-                  <ThumbsDown className="size-3.5" /> 재촬영
-                </button>
-                <button
-                  type="button"
-                  onClick={onSkipReset}
-                  className="flex items-center gap-1 rounded-lg bg-primary hover:bg-primary/90 text-white px-3 py-1.5 text-xs font-semibold shadow-md transition-all"
-                >
-                  <FastForward className="size-3.5" /> 건너뛰기
-                </button>
-              </div>
             </div>
           )}
 
@@ -251,20 +220,40 @@ async function apiAction(action: string, extra?: object) {
   }).then((r) => r.json())
 }
 
+const defaultRec: RecordingState = {
+  phase: 'idle',
+  episode: 0,
+  totalEpisodes: 5,
+  elapsed: 0,
+  robot: 'AR-07',
+  task: 'Grasp the ammunition box firmly with dual arms and lift to target position.',
+  datasetName: 'dataset_ar07_ammo_box_grasp',
+  topics: '5개 카메라 토픽',
+  format: 'LeRobot + ROS Bag',
+}
+
 export default function DataCollectionPage() {
-  const [rec, setRec] = useState<RecordingState | null>(null)
+  const [rec, setRec] = useState<RecordingState>(defaultRec)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [mainFeedId, setMainFeedId] = useState('main_grasp')
   const [showCompleteModal, setShowCompleteModal] = useState(false)
+  const [showStopConfirm, setShowStopConfirm] = useState(false)
   const [lastEpisodeRating, setLastEpisodeRating] = useState<'success' | 'discard' | null>(null)
 
   useEffect(() => {
     fetch('/api/data-collection')
-      .then((r) => r.json())
-      .then((data: RecordingState) => {
-        setRec(data)
+      .then((r) => {
+        if (!r.ok) throw new Error('Network error')
+        return r.json()
       })
-      .catch(console.error)
+      .then((data: RecordingState) => {
+        if (data && data.phase) {
+          setRec(data)
+        }
+      })
+      .catch((err) => {
+        console.warn('API fetch fallback used:', err)
+      })
   }, [])
 
   useEffect(() => {
@@ -433,8 +422,65 @@ export default function DataCollectionPage() {
         </div>
       )}
 
+      {/* Session Abort Confirmation Modal */}
+      {showStopConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => setShowStopConfirm(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 text-destructive mb-3">
+              <div className="size-10 rounded-full bg-destructive/15 flex items-center justify-center">
+                <AlertTriangle className="size-5 text-destructive" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-foreground">세션을 종료하시겠습니까?</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">현재 수집 중인 데이터가 모두 초기화됩니다.</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground/90 my-4 leading-relaxed bg-secondary/50 p-3 rounded-lg border border-border/50">
+              저장되지 않은 에피소드 데이터는 복구할 수 없습니다. 수집을 완전히 중단하고 초기 화면으로 돌아갑니다.
+            </p>
+
+            <div className="flex gap-2 mt-5">
+              <OutlineButton
+                className="flex-1 justify-center py-2"
+                onClick={() => setShowStopConfirm(false)}
+              >
+                계속 수집
+              </OutlineButton>
+              <PrimaryButton
+                className="flex-1 justify-center py-2 bg-destructive hover:bg-destructive/90 text-white"
+                onClick={() => {
+                  setShowStopConfirm(false)
+                  doAction('stop')
+                }}
+              >
+                세션 종료
+              </PrimaryButton>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
-      <PageHeader title="데이터 수집" />
+      <PageHeader
+        title="데이터 수집"
+        actions={
+          rec.phase !== 'idle' && !isDone ? (
+            <OutlineButton
+              onClick={() => setShowStopConfirm(true)}
+              className="text-destructive hover:bg-destructive/10 border-destructive/30"
+            >
+              <Square className="size-3.5 fill-current" aria-hidden /> 세션 종료
+            </OutlineButton>
+          ) : undefined
+        }
+      />
 
       {/* Top Config Selectors */}
       <div className="mb-4 flex flex-wrap gap-2">
@@ -442,18 +488,21 @@ export default function DataCollectionPage() {
           className="w-40"
           options={['AR-07', 'AR-04', 'AR-11']}
           defaultValue={rec.robot}
+          disabled={rec.phase !== 'idle'}
           onSelect={(robot) => doAction('update', { robot })}
         />
         <Select
           className="w-44"
           options={['5개 카메라 토픽', '3개 카메라 토픽']}
           defaultValue={rec.topics}
+          disabled={rec.phase !== 'idle'}
           onSelect={(topics) => doAction('update', { topics })}
         />
         <Select
           className="w-48"
           options={['LeRobot + ROS Bag', 'LeRobot', 'ROS Bag']}
           defaultValue={rec.format}
+          disabled={rec.phase !== 'idle'}
           onSelect={(format) => doAction('update', { format })}
         />
       </div>
@@ -496,12 +545,20 @@ export default function DataCollectionPage() {
 
         {/* Task Info & Target Dataset Card */}
         <Card>
-          <h2 className="text-sm font-semibold text-foreground">수집 작업 설정</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-foreground">수집 작업 설정</h2>
+            {rec.phase !== 'idle' && (
+              <span className="flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground border border-border/50">
+                <Lock className="size-3" /> 세션 진행 중 잠김
+              </span>
+            )}
+          </div>
           
           <div className="mt-4 mb-3">
             <Field label="저장할 데이터셋">
               <TextInput
                 value={rec.datasetName}
+                disabled={rec.phase !== 'idle'}
                 placeholder="예: dataset_ar07_ammo_box_grasp"
                 onChange={(e) => doAction('update', { datasetName: e.target.value })}
               />
@@ -509,177 +566,196 @@ export default function DataCollectionPage() {
           </div>
 
           <p className="mt-4 mb-2 text-xs text-muted-foreground">작업 지시문</p>
-          <TaskTypeSelector />
+          <TaskTypeSelector disabled={rec.phase !== 'idle'} />
           <textarea
             rows={3}
             defaultValue="Grasp the ammunition box firmly with dual arms and lift to target position."
+            disabled={rec.phase !== 'idle'}
+            readOnly={rec.phase !== 'idle'}
             onChange={(e) => doAction('update', { task: e.target.value })}
-            className="w-full resize-none rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20"
+            className={cn(
+              'w-full resize-none rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20',
+              rec.phase !== 'idle' && 'opacity-60 bg-muted/40 cursor-not-allowed border-dashed',
+            )}
           />
 
           <p className="mt-5 mb-3 text-xs text-muted-foreground">녹화 옵션</p>
           <div className="grid grid-cols-2 gap-y-3">
-            <Toggle label="Push to Hub" defaultOn />
-            <Toggle label="Private Mode" />
-            <Toggle label="Optimized Save" defaultOn />
-            <Toggle label="Record Warnings" defaultOn />
+            <Toggle label="Push to Hub" defaultOn disabled={rec.phase !== 'idle'} />
+            <Toggle label="Private Mode" disabled={rec.phase !== 'idle'} />
+            <Toggle label="Optimized Save" defaultOn disabled={rec.phase !== 'idle'} />
+            <Toggle label="Record Warnings" defaultOn disabled={rec.phase !== 'idle'} />
           </div>
 
           <p className="mt-5 mb-2 text-xs text-muted-foreground">파라미터</p>
           <div className="grid grid-cols-2 gap-2">
-            <LabeledInput label="프레임 레이트" value="60 FPS" />
-            <LabeledInput label="준비 시간" value={`${WARMUP}초`} />
-            <LabeledInput label="녹화 시간" value={`${EPISODE}초`} />
-            <LabeledInput label="리셋 시간" value={`${RESET}초`} />
-            <div className="col-span-2"><LabeledInput label="목표 에피소드" value={`${rec.totalEpisodes}회`} /></div>
+            <LabeledInput label="프레임 레이트" value="60 FPS" disabled={rec.phase !== 'idle'} />
+            <LabeledInput label="준비 시간" value={`${WARMUP}초`} disabled={rec.phase !== 'idle'} />
+            <LabeledInput label="녹화 시간" value={`${EPISODE}초`} disabled={rec.phase !== 'idle'} />
+            <LabeledInput label="리셋 시간" value={`${RESET}초`} disabled={rec.phase !== 'idle'} />
+            <div className="col-span-2">
+              <LabeledInput label="목표 에피소드" value={`${rec.totalEpisodes}회`} disabled={rec.phase !== 'idle'} />
+            </div>
           </div>
         </Card>
       </div>
 
-      {/* Control Actions Console */}
-      <Card className="mt-4">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-6">
-          <div className="shrink-0">
-            <p className="mb-2 text-xs text-muted-foreground font-medium">제어 콘솔</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {rec.phase === 'idle' && (
-                <PrimaryButton onClick={() => doAction('start')}>
-                  <Circle className="size-3.5 fill-current" aria-hidden /> 녹화 시작
-                </PrimaryButton>
-              )}
+      {/* 3 Proportional Cards: Controls (5) / Progress (4) / Resources (3) */}
+      <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* Card 1: Action Controls (5 cols) */}
+        <Card className="lg:col-span-5 min-h-[110px] flex flex-col justify-between p-4">
+          <div className="flex items-center justify-between text-xs text-muted-foreground mb-2">
+            <span className="font-medium">
+              {rec.phase === 'idle' ? '수집 준비' : isRecording ? '녹화 제어' : isResetting ? '에피소드 평가' : isPaused ? '일시정지' : '수집 완료'}
+            </span>
+            <span className="font-mono text-[11px]">{rec.robot}</span>
+          </div>
 
-              {(isRecording || rec.phase === 'warmup') && (
-                <>
-                  <OutlineButton onClick={() => doAction('pause')}>
-                    <Pause className="size-3.5 fill-current text-warning" aria-hidden /> 일시정지
-                  </OutlineButton>
-                  <OutlineButton onClick={() => doAction('stop')} className="text-destructive hover:bg-destructive/10">
-                    <Square className="size-3.5 fill-current" aria-hidden /> 녹화 정지
-                  </OutlineButton>
-                  <OutlineButton onClick={() => doAction('retry')}>
-                    <RotateCcw className="size-3.5" aria-hidden /> 이번 에피소드 재시도
-                  </OutlineButton>
-                  <OutlineButton onClick={() => doAction('next')}>
-                    <FastForward className="size-3.5" aria-hidden /> 다음 에피소드
-                  </OutlineButton>
-                </>
-              )}
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            {rec.phase === 'idle' && (
+              <PrimaryButton onClick={() => doAction('start')} className="w-full sm:w-auto justify-center">
+                <Circle className="size-3.5 fill-current" aria-hidden /> 녹화 시작
+              </PrimaryButton>
+            )}
 
-              {isPaused && (
-                <>
-                  <PrimaryButton onClick={() => doAction('resume')}>
-                    <Play className="size-3.5 fill-current" aria-hidden /> 녹화 재개
-                  </PrimaryButton>
-                  <OutlineButton onClick={() => doAction('stop')} className="text-destructive hover:bg-destructive/10">
-                    <Square className="size-3.5 fill-current" aria-hidden /> 녹화 정지
-                  </OutlineButton>
-                  <OutlineButton onClick={() => doAction('retry')}>
-                    <RotateCcw className="size-3.5" aria-hidden /> 재시도
-                  </OutlineButton>
-                </>
-              )}
-
-              {isResetting && (
-                <>
-                  <PrimaryButton onClick={() => doAction('retry')}>
-                    <FastForward className="size-3.5" aria-hidden /> 즉시 다음 에피소드 녹화
-                  </PrimaryButton>
-                  <OutlineButton
-                    onClick={() => {
-                      setLastEpisodeRating('discard')
-                      doAction('retry')
-                    }}
-                  >
-                    <ThumbsDown className="size-3.5 text-destructive" /> 재촬영
-                  </OutlineButton>
-                  <OutlineButton onClick={() => doAction('stop')} className="text-destructive hover:bg-destructive/10">
-                    <Square className="size-3.5 fill-current" aria-hidden /> 녹화 정지
-                  </OutlineButton>
-                </>
-              )}
-
-              {isDone && (
-                <>
-                  <Link href={`/training?dataset=${encodeURIComponent(rec.datasetName)}`}>
-                    <PrimaryButton>
-                      <Zap className="size-3.5" /> 모델 학습 시작
-                    </PrimaryButton>
-                  </Link>
-                  <OutlineButton onClick={handleAddMoreEpisodes}>
-                    <PlusCircle className="size-3.5" /> 5회 추가 수집
-                  </OutlineButton>
-                  <OutlineButton onClick={handleResetSession}>
-                    <RotateCcw className="size-3.5" /> 초기화
-                  </OutlineButton>
-                </>
-              )}
-
-              {!isDone && (
-                <OutlineButton onClick={() => doAction('finish')} disabled={rec.phase === 'idle'}>
-                  <CheckCheck className="size-3.5 text-success" aria-hidden /> 전체 완료 및 저장
+            {(isRecording || rec.phase === 'warmup') && (
+              <>
+                <OutlineButton onClick={() => doAction('pause')}>
+                  <Pause className="size-3.5 fill-current text-warning" aria-hidden /> 일시정지
                 </OutlineButton>
-              )}
+                <OutlineButton onClick={() => doAction('retry')}>
+                  <RotateCcw className="size-3.5" aria-hidden /> 재시도
+                </OutlineButton>
+                <OutlineButton onClick={() => doAction('next')}>
+                  <FastForward className="size-3.5" aria-hidden /> 다음 에피소드
+                </OutlineButton>
+                <OutlineButton onClick={() => doAction('finish')}>
+                  <CheckCheck className="size-3.5 text-success" aria-hidden /> 수집 완료
+                </OutlineButton>
+              </>
+            )}
+
+            {isPaused && (
+              <>
+                <PrimaryButton onClick={() => doAction('resume')}>
+                  <Play className="size-3.5 fill-current" aria-hidden /> 녹화 재개
+                </PrimaryButton>
+                <OutlineButton onClick={() => doAction('retry')}>
+                  <RotateCcw className="size-3.5" aria-hidden /> 재시도
+                </OutlineButton>
+                <OutlineButton onClick={() => doAction('finish')}>
+                  <CheckCheck className="size-3.5 text-success" aria-hidden /> 수집 완료
+                </OutlineButton>
+              </>
+            )}
+
+            {isResetting && (
+              <>
+                <PrimaryButton
+                  onClick={() => {
+                    setLastEpisodeRating('success')
+                    doAction('retry')
+                  }}
+                >
+                  <ThumbsUp className="size-3.5" /> 성공 & 다음
+                </PrimaryButton>
+                <OutlineButton
+                  onClick={() => {
+                    setLastEpisodeRating('discard')
+                    doAction('retry')
+                  }}
+                  className="text-destructive hover:bg-destructive/10 border-destructive/30"
+                >
+                  <ThumbsDown className="size-3.5" /> 재촬영
+                </OutlineButton>
+                <OutlineButton onClick={() => doAction('finish')}>
+                  <CheckCheck className="size-3.5 text-success" aria-hidden /> 수집 완료
+                </OutlineButton>
+              </>
+            )}
+
+            {isDone && (
+              <>
+                <Link href={`/training?dataset=${encodeURIComponent(rec.datasetName)}`}>
+                  <PrimaryButton>
+                    <Zap className="size-3.5" /> 모델 학습 시작
+                  </PrimaryButton>
+                </Link>
+                <OutlineButton onClick={handleAddMoreEpisodes}>
+                  <PlusCircle className="size-3.5" /> 5회 추가
+                </OutlineButton>
+                <OutlineButton onClick={handleResetSession}>
+                  <RotateCcw className="size-3.5" /> 새 세션
+                </OutlineButton>
+              </>
+            )}
+          </div>
+        </Card>
+
+        {/* Card 2: Episode Progress (4 cols) */}
+        <Card className="lg:col-span-4 min-h-[110px] flex flex-col justify-between p-4">
+          <div className="flex items-center justify-between text-[13px]">
+            <div className="flex items-center gap-2">
+              <span className={cn('size-2 rounded-full transition-colors', dotClass)} aria-hidden />
+              <span className="font-semibold text-foreground">{stateLabel}</span>
             </div>
+            <span className="font-mono text-xs font-semibold text-foreground">
+              {Math.round(overallPct)}%
+            </span>
           </div>
 
-          {/* Progress Center Bar */}
-          <div className="flex-1 lg:max-w-md xl:max-w-lg lg:px-4 border-t lg:border-t-0 lg:border-l border-border pt-4 lg:pt-0">
-            <div className="flex items-center justify-between text-[13px] mb-1.5">
-              <div className="flex items-center gap-2">
-                <span className={cn('size-2 rounded-full transition-colors', dotClass)} aria-hidden />
-                <span className="font-semibold text-foreground">{stateLabel}</span>
-              </div>
-              <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
-                {Math.round(overallPct)}%
-              </span>
-            </div>
-
-            <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-              <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${overallPct}%` }} />
-            </div>
-
-            <div className="flex items-center justify-between mt-1.5 text-xs text-muted-foreground font-mono">
-              <span>에피소드 {rec.episode + (isRecording || isPaused ? 1 : 0)} / {rec.totalEpisodes}</span>
-              <span>{rec.elapsed}s / {isResetting ? RESET : EPISODE}s</span>
-            </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-secondary my-2">
+            <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${overallPct}%` }} />
           </div>
 
-          {/* System Resources */}
-          <div className="shrink-0 border-t lg:border-t-0 lg:border-l border-border pt-4 lg:pt-0 lg:pl-4">
-            <p className="mb-2 text-xs text-muted-foreground font-medium">시스템 리소스</p>
-            <div className="flex gap-4">
-              {resources.map((r) => (
-                <div key={r.label} className="w-16">
-                  <div className="flex items-center justify-between text-[11px] font-mono">
-                    <span className="text-muted-foreground">{r.label}</span>
-                    <span className="font-semibold text-foreground">{r.value}</span>
-                  </div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${r.pct}%` }} />
-                  </div>
+          <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
+            <span>에피소드 {rec.episode + (isRecording || isPaused ? 1 : 0)} / {rec.totalEpisodes}</span>
+            <span>{rec.elapsed}s / {isResetting ? RESET : EPISODE}s</span>
+          </div>
+        </Card>
+
+        {/* Card 3: System Resources (3 cols) */}
+        <Card className="lg:col-span-3 min-h-[110px] flex flex-col justify-between p-4">
+          <div className="text-xs font-medium text-muted-foreground mb-2">
+            시스템 리소스
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            {resources.map((r) => (
+              <div key={r.label} className="flex flex-col gap-1">
+                <div className="flex items-center justify-between text-[11px] font-mono">
+                  <span className="text-muted-foreground">{r.label}</span>
+                  <span className="font-semibold text-foreground">{r.value}</span>
                 </div>
-              ))}
-            </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${r.pct}%` }} />
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
-      </Card>
+        </Card>
+      </div>
     </>
   )
 }
 
-function LabeledInput({ label, value }: { label: string; value: string }) {
+function LabeledInput({ label, value, disabled }: { label: string; value: string; disabled?: boolean }) {
   return (
-    <div className="rounded-lg border border-input bg-card px-3 py-1.5">
+    <div className={cn('rounded-lg border border-input bg-card px-3 py-1.5', disabled && 'opacity-60 bg-muted/40 border-dashed')}>
       <span className="block text-[11px] text-muted-foreground">{label}</span>
-      <input defaultValue={value} className="w-full bg-transparent text-sm text-foreground focus:outline-none" />
+      <input
+        defaultValue={value}
+        disabled={disabled}
+        readOnly={disabled}
+        className={cn('w-full bg-transparent text-sm text-foreground focus:outline-none', disabled && 'cursor-not-allowed')}
+      />
     </div>
   )
 }
 
-function TaskTypeSelector() {
+function TaskTypeSelector({ disabled }: { disabled?: boolean }) {
   const [selected, setSelected] = useState<'single' | 'multi'>('single')
   return (
-    <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-secondary p-1">
+    <div className={cn('mb-3 grid grid-cols-2 gap-1 rounded-lg bg-secondary p-1', disabled && 'opacity-60 pointer-events-none')}>
       {([
         { id: 'single', label: '단일 작업' },
         { id: 'multi',  label: '다중 작업' },
@@ -687,6 +763,7 @@ function TaskTypeSelector() {
         <button
           key={id}
           type="button"
+          disabled={disabled}
           onClick={() => setSelected(id)}
           className={cn(
             'rounded-md px-3 py-1.5 text-[13px] transition-all duration-150',

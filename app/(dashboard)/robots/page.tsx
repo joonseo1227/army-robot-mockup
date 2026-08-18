@@ -37,11 +37,14 @@ export default function RobotsPage() {
   /* initial fetch */
   useEffect(() => {
     fetch('/api/robots')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error('Network error')
+        return r.json()
+      })
       .then(({ robots: r, system: s }: { robots: Robot[]; system: SystemData }) => {
-        setRobots(r)
-        setSystem(s)
-        if (r.length > 0) {
+        if (r) setRobots(r)
+        if (s) setSystem(s)
+        if (r && r.length > 0) {
           setFormValues({
             domainId: r[0].domainId,
             namespace: r[0].namespace,
@@ -51,7 +54,10 @@ export default function RobotsPage() {
         }
         setLoading(false)
       })
-      .catch(console.error)
+      .catch((err) => {
+        console.warn('Robots fetch fallback used:', err)
+        setLoading(false)
+      })
   }, [])
 
   // 선택 로봇 변경 시 폼 상태 동기화

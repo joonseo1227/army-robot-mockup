@@ -15,25 +15,36 @@ interface OverviewData {
   activeTasks: { title: string; sub: string; value: string; href: string }[]
 }
 
+const defaultOverview: OverviewData = {
+  stats: {
+    robots:    { value: '4대', hint: '모두 정상 연결됨' },
+    datasets:  { value: '4개', hint: 'LeRobot 3 · ROS Bag 1' },
+    training:  { value: '0개', hint: '대기 중' },
+    inference: { value: '0개', hint: '대기 중' },
+  },
+  activeTasks: [],
+}
+
 /* ─── Page ────────────────────────────────────────────────── */
 
 export default function OverviewPage() {
-  const [data, setData] = useState<OverviewData | null>(null)
+  const [data, setData] = useState<OverviewData>(defaultOverview)
 
   useEffect(() => {
     fetch('/api/overview')
-      .then((r) => r.json())
-      .then(setData)
-      .catch(console.error)
+      .then((r) => {
+        if (!r.ok) throw new Error('Network error')
+        return r.json()
+      })
+      .then((res) => {
+        if (res && res.stats) {
+          setData(res)
+        }
+      })
+      .catch((err) => {
+        console.warn('API fetch fallback used:', err)
+      })
   }, [])
-
-  if (!data) {
-    return (
-      <div className="flex h-48 items-center justify-center">
-        <span className="text-sm text-muted-foreground">데이터 로드 중...</span>
-      </div>
-    )
-  }
 
   const { stats, activeTasks } = data
 

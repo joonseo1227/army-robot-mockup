@@ -183,12 +183,14 @@ export function TextInput({
   value,
   placeholder,
   className,
+  disabled,
   onChange,
 }: {
   defaultValue?: string
   value?: string
   placeholder?: string
   className?: string
+  disabled?: boolean
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void
 }) {
   return (
@@ -197,9 +199,11 @@ export function TextInput({
       defaultValue={defaultValue}
       value={value}
       placeholder={placeholder}
+      disabled={disabled}
       onChange={onChange}
       className={cn(
         'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20',
+        disabled && 'opacity-60 bg-muted/40 cursor-not-allowed border-dashed',
         className,
       )}
     />
@@ -208,17 +212,26 @@ export function TextInput({
 
 export function Select({
   options,
+  defaultValue,
   className,
+  disabled,
   onSelect,
 }: {
   options: string[]
+  defaultValue?: string
   className?: string
+  disabled?: boolean
   onSelect?: (value: string) => void
 }) {
   return (
-    <div className={cn('relative', className)}>
+    <div className={cn('relative', disabled && 'opacity-60 cursor-not-allowed', className)}>
       <select
-        className="w-full appearance-none rounded-lg border border-input bg-card px-3 py-2 pr-9 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20"
+        defaultValue={defaultValue}
+        disabled={disabled}
+        className={cn(
+          'w-full appearance-none rounded-lg border border-input bg-card px-3 py-2 pr-9 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20',
+          disabled && 'bg-muted/40 cursor-not-allowed border-dashed',
+        )}
         onChange={(e) => onSelect?.(e.target.value)}
       >
         {options.map((o) => (

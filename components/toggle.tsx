@@ -6,9 +6,11 @@ import { cn } from '@/lib/utils'
 export function Toggle({
   label,
   defaultOn = false,
+  disabled = false,
 }: {
   label: string
   defaultOn?: boolean
+  disabled?: boolean
 }) {
   const [on, setOn] = useState(defaultOn)
   return (
@@ -16,13 +18,15 @@ export function Toggle({
       type="button"
       role="switch"
       aria-checked={on}
-      onClick={() => setOn((v) => !v)}
-      className="flex items-center gap-2.5"
+      disabled={disabled}
+      onClick={() => !disabled && setOn((v) => !v)}
+      className={cn('flex items-center gap-2.5', disabled && 'opacity-60 cursor-not-allowed')}
     >
       <span
         className={cn(
           'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors',
           on ? 'bg-primary' : 'bg-border',
+          disabled && 'opacity-70',
         )}
       >
         <span

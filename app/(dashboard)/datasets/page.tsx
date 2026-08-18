@@ -35,13 +35,19 @@ export default function DatasetsPage() {
 
   useEffect(() => {
     fetch('/api/datasets')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error('Network error')
+        return r.json()
+      })
       .then(({ datasets: d, summary: s }: { datasets: Dataset[]; summary: typeof summary }) => {
-        setDatasets(d)
-        setSummary(s)
+        if (d) setDatasets(d)
+        if (s) setSummary(s)
         setLoading(false)
       })
-      .catch(console.error)
+      .catch((err) => {
+        console.warn('Datasets fetch fallback used:', err)
+        setLoading(false)
+      })
   }, [])
 
   async function handleCreate() {
